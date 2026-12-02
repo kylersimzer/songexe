@@ -1,0 +1,7 @@
+# songexe.com on Netlify, built from this repo on every push to main:
+#   songexe.com/      site/index.html, the homepage
+#   songexe.com/app/  the app itself: the same files you run from this folder, unchanged
+# Nothing is compiled or minified; the build only arranges the files into those two places.
+[build]
+  command = "rm -rf _site && mkdir -p _site/app && cp site/index.html icons/favicon.svg _site/ && cp index.html manifest.webmanifest sw.js _site/app/ && cp -r icons models _site/app/"
+  publish = "_site"

@@ -1,0 +1,28 @@
+# songs stay off GitHub
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.aif
+*.aiff
+*.ogg
+.test-audio/
+
+# python
+__pycache__/
+
+# notes, old versions and prototypes stay local
+docs/
+archive/
+ascii-spike/
+icons/songexe-o.ico
+
+# logo exploration rounds stay local
+brand/options.html
+brand/refine.html
+brand/segno.html
+brand/tag.html
+brand/README.md
+
+# the Netlify build output
+_site/
