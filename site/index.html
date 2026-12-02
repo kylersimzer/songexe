@@ -63,8 +63,11 @@ img, video { max-width: 100%; display: block; }
 
 /* hero */
 .hero { padding-block: 34px 30px; display: grid; gap: 18px; }
-.hero h1 { font-family: var(--mono); font-weight: 700; font-size: 64px; line-height: 1.04; letter-spacing: -0.03em; margin: 0; text-wrap: balance; max-width: 15ch; }
-.hero h1 .p { color: var(--g); }
+.hero h1 { font-family: var(--mono); font-weight: 700; font-size: 64px; line-height: 1.04; letter-spacing: -0.03em; margin: 0; text-wrap: balance; }
+/* the line under the headline: songexe called on a real song, in the score's own colours */
+.hero .call { font-family: var(--mono); font-weight: 700; font-size: 24px; color: var(--t); margin-top: -4px; }
+.hero .call .fn { color: var(--mel); } .hero .call .pp { color: var(--g); }
+.hero .call .cmt { font-weight: 400; font-size: 0.72em; }
 .hero p { font-size: 19px; line-height: 1.55; color: var(--t); max-width: 58ch; margin: 0; }
 
 /* the score and its picture */
@@ -149,6 +152,8 @@ h2 { font-family: var(--mono); font-weight: 700; font-size: 30px; letter-spacing
   .gh { font-size: 14px; padding: 8px 12px; }
   .hero { padding-block: 22px 24px; }
   .hero h1 { font-size: 38px; }
+  .hero .call { font-size: 19px; }
+  .hero .call .cmt { display: block; margin-top: 4px; }
   .hero p { font-size: 17px; }
   .split { grid-template-columns: minmax(0, 1fr); }
   .label { flex-wrap: wrap; white-space: normal; gap: 2px 12px; }
@@ -184,8 +189,9 @@ h2 { font-family: var(--mono); font-weight: 700; font-size: 30px; letter-spacing
 
   <main>
     <section class="hero">
-      <h1>songexe<span class="p">(</span>song<span class="p">)</span> → score → picture</h1>
-      <p>songexe is a compiler for songs. Drop one in and it writes the score as a JavaScript program. Run the score and it draws the song in ASCII, one frame per 16th note. Change a line while it plays and the picture follows.</p>
+      <h1>A compiler for songs.</h1>
+      <p class="call"><span class="fn">songexe</span><span class="pp">(</span><span class="str">"Dallas House.wav"</span><span class="pp">)</span> <span class="cmt">// → a score, then a picture</span></p>
+      <p>Drop a song into songexe and it writes the score as a JavaScript program. Run the score and it draws the song in ASCII, one frame per 16th note. Change a line while it plays and the picture follows.</p>
       <p class="byline">By <a href="https://kylersimzer.com">Kyler Simzer</a></p>
       <div class="btns"><a class="btn" href="app/">Open songexe in your browser →</a></div>
       <p class="note">Nothing to install and no account. Your song is read on your own computer and never uploaded. Recording video needs Chrome or Edge.</p>
