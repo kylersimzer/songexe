@@ -24,5 +24,5 @@ brand/segno.html
 brand/tag.html
 brand/README.md
 
-# the Netlify build output
+# the site build output (made by .github/workflows/pages.yml)
 _site/
