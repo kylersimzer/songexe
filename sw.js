@@ -1,7 +1,7 @@
 // songexe's service worker: keeps the app itself on this machine, so the installed app opens even when
 // the little local server isn't running. It asks the server first (so a reload always gets the newest
 // version) and only falls back to the saved copy when the server doesn't answer.
-const CACHE = 'songexe-v42'; // v42: a description and share image for songexe.com/app
+const CACHE = 'songexe-v43'; // v43: long names in the sidebar shorten so their buttons stay clickable; the sidebar can be dragged wider
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
   './icons/favicon.svg', './icons/songexe.ico', './icons/apple-touch-icon.png', './models/adtof-frame-rnn.bin'];
 

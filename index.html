@@ -63,8 +63,11 @@ Not covered by the MIT License:
   #activity svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
   #activity .spacer { flex: 1; }
 
-  #sidebar { width: 260px; flex: none; background: var(--side); border-right: 1px solid var(--border); overflow-y: auto; font-size: 13px; }
+  #sidebar { width: var(--side-w, 260px); flex: none; background: var(--side); border-right: 1px solid var(--border); overflow-y: auto; font-size: 13px; }
   body.zen #sidebar, body.zen #activity, body.nosidebar #sidebar { display: none; }
+  #sideSash { flex: none; width: 5px; margin: 0 -3px 0 -2px; cursor: col-resize; position: relative; z-index: 4; transition: background .1s .1s; }
+  #sideSash:hover, #sideSash.drag { background: var(--accent); }
+  body.zen #sideSash, body.nosidebar #sideSash, body.rec-reel #sideSash { display: none; }
   .view { display: none; } .view.on { display: block; }
   .view-title { height: 35px; display: flex; align-items: center; padding: 0 20px; font-size: 11px; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; }
   .sec { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 4px 8px; display: flex; align-items: center; gap: 4px; user-select: none; }
@@ -73,6 +76,9 @@ Not covered by the MIT License:
   .tree-item.active { background: var(--select); outline: 1px solid var(--accent); outline-offset: -1px; }
   .tree-item .ic { width: 16px; text-align: center; font: 700 9px var(--mono); flex: none; }
   .tree-item .dim { color: var(--muted); margin-left: auto; font-size: 11px; }
+  /* a long name or note shortens to … so the star, eye and × after it always stay on screen (the note gives way first) */
+  .tree-item .lab, .tree-item .dim { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tree-item .lab { flex: 0 1 auto; } .tree-item .dim { flex: 0 3 auto; }
   .chev { width: 16px; text-align: center; color: var(--muted); flex: none; }
   .empty-note { color: var(--muted); padding: 6px 20px 10px; line-height: 1.5; }
   .btn-primary { display: block; margin: 8px 20px; width: calc(100% - 40px); padding: 6px; background: var(--accent); color: #fff; border-radius: 2px; text-align: center; }
@@ -207,7 +213,7 @@ Not covered by the MIT License:
   .pal-detail { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .pal-row kbd { margin-left: auto; font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
   .pal-empty { color: var(--muted); cursor: default; }
-  .tree-x { margin-left: auto; width: 18px; text-align: center; color: var(--muted); visibility: hidden; border-radius: 3px; }
+  .tree-x { margin-left: auto; width: 18px; flex: none; text-align: center; color: var(--muted); visibility: hidden; border-radius: 3px; }
   .tree-item:hover .tree-x { visibility: visible; } .tree-x:hover { background: var(--hover); color: var(--text); }
   /* recording: the window takes the output's shape, centred on black */
   body.rec { background: #000; }
@@ -285,7 +291,7 @@ Not covered by the MIT License:
   .tree-eye:hover { background: var(--hover); color: var(--text); }
   .tree-eye.on { color: var(--accent); }
   .tree-item.blocked > span:nth-child(3) { color: var(--muted); text-decoration: line-through; }
-  @media (max-width: 800px) { #sidebar { display: none; } .menu { display: none; } }
+  @media (max-width: 800px) { #sidebar, #sideSash { display: none; } .menu { display: none; } }
 </style>
 </head>
 <body>
@@ -325,6 +331,7 @@ Not covered by the MIT License:
       <div class="view" id="viewSettings"><div class="view-title">Settings</div><input id="settingsSearch" placeholder="Search settings" /><div id="settingsList"></div>
         <button class="btn-primary" id="resetSettings" style="background:transparent;border:1px solid var(--border);color:var(--text)">Reset all settings</button></div>
     </aside>
+    <div id="sideSash" title="Drag to resize · double-click to reset"></div>
 
     <section id="workbench">
       <div id="editor-group">
@@ -2972,6 +2979,18 @@ function initSash() {
     sash.addEventListener('pointermove', move); sash.addEventListener('pointerup', up);
   });
   sash.addEventListener('dblclick', () => { S.panelH = null; S.panelW = null; persist(); applyRunMode(); applyLayout(); });
+  // the sidebar's right edge: drag it wider when names run long
+  const side = $('sidebar'), sideSash = $('sideSash');
+  const setSideW = () => { if (S.sideW) document.documentElement.style.setProperty('--side-w', S.sideW + 'px'); else document.documentElement.style.removeProperty('--side-w'); };
+  setSideW();
+  sideSash.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); sideSash.setPointerCapture(e.pointerId); sideSash.classList.add('drag');
+    const left = side.getBoundingClientRect().left;
+    const move = (ev) => { S.sideW = Math.round(clamp(ev.clientX - left, 180, Math.max(180, Math.min(640, innerWidth * 0.5)))); setSideW(); };
+    const up = () => { sideSash.classList.remove('drag'); sideSash.removeEventListener('pointermove', move); sideSash.removeEventListener('pointerup', up); persist(); layoutAll(); };
+    sideSash.addEventListener('pointermove', move); sideSash.addEventListener('pointerup', up);
+  });
+  sideSash.addEventListener('dblclick', () => { S.sideW = null; setSideW(); persist(); layoutAll(); });
 }
 
 // ===================== the command palette =====================
@@ -7053,7 +7072,8 @@ function drawTerminal(m, P, dt) {
 function treeItem(host, depth, icon, iconColor, label, opts = {}) {
   const it = el('div', 'tree-item' + (opts.active ? ' active' : '')); it.style.paddingLeft = 8 + depth * 12 + 'px';
   const chev = el('span', 'chev', opts.chev ?? ''); const ic = el('span', 'ic', icon); ic.style.color = iconColor;
-  it.append(chev, ic, el('span', '', label)); if (opts.dim) it.append(el('span', 'dim', opts.dim));
+  const lab = el('span', 'lab', label); it.append(chev, ic, lab); if (opts.dim) it.append(el('span', 'dim', opts.dim));
+  lab.onmouseenter = () => { if (lab.scrollWidth > lab.clientWidth) lab.title = label; else lab.removeAttribute('title'); }; // the full name when it's cut short
   if (opts.star) {
     const st = el('span', 'tree-star' + (opts.dim ? '' : ' push') + (opts.star.on ? ' on' : ''), opts.star.on ? '★' : '☆');
     st.title = opts.star.on ? 'A favourite: automatic picks choose it more often. Click to unstar.' : 'Favourite: automatic picks choose it more often';
