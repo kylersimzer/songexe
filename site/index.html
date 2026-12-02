@@ -18,10 +18,20 @@ Not covered by the MIT License:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>songexe · a compiler for songs</title>
-<meta name="description" content="songexe is a free, open-source compiler for songs. Drop one in and it writes the song's score as a JavaScript program, then draws the song in ASCII, one frame per 16th note. By Kyler Simzer.">
+<meta name="description" content="Free, open-source compiler for songs by Kyler Simzer. Drop in a song and songexe writes its score as code, then turns it into an ASCII video.">
+<link rel="canonical" href="https://songexe.com/">
 <meta name="author" content="Kyler Simzer">
 <meta property="og:title" content="songexe · a compiler for songs">
-<meta property="og:description" content="Drop a song in. songexe writes its score as a program and draws the song in ASCII, one frame per 16th note. Free and open source.">
+<meta property="og:description" content="Free, open-source compiler for songs by Kyler Simzer. Drop in a song and songexe writes its score as code, then turns it into an ASCII video.">
+<meta property="og:site_name" content="songexe">
+<meta property="og:image" content="https://songexe.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="songexe drawing the chorus of Dallas House as an ASCII keyboard, under the headline A compiler for songs.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="songexe · a compiler for songs">
+<meta name="twitter:description" content="Free, open-source compiler for songs by Kyler Simzer. Drop in a song and songexe writes its score as code, then turns it into an ASCII video.">
+<meta name="twitter:image" content="https://songexe.com/og.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://songexe.com/">
 <meta name="theme-color" content="#0d0d0d">
@@ -190,7 +200,7 @@ h2 { font-family: var(--mono); font-weight: 700; font-size: 30px; letter-spacing
   <main>
     <section class="hero">
       <h1>A compiler for songs.</h1>
-      <p class="call"><span class="fn">songexe</span><span class="pp">(</span><span class="str">"Dallas House.wav"</span><span class="pp">)</span> <span class="cmt">// → a score, then a picture</span></p>
+      <p class="call"><span class="fn">songexe</span><span class="pp">(</span><span class="str">"Dallas House.wav"</span><span class="pp">)</span> <span class="cmt">// → a score, then a video</span></p>
       <p>Drop a song into songexe and it writes the score as a JavaScript program. Run the score and it draws the song in ASCII, one frame per 16th note. Change a line while it plays and the picture follows.</p>
       <p class="byline">By <a href="https://kylersimzer.com">Kyler Simzer</a></p>
       <div class="btns"><a class="btn" href="app/">Open songexe in your browser →</a></div>
@@ -211,7 +221,7 @@ h2 { font-family: var(--mono); font-weight: 700; font-size: 30px; letter-spacing
     </section>
 
     <section class="sec">
-      <h2>From audio file to picture</h2>
+      <h2>From audio file to video</h2>
       <div class="flow">
         <div><span class="n">1 · drop</span><h3>Drop in a song</h3><p>Any audio file. songexe finds the tempo, the key, the sections and which ones repeat.</p><div class="chip">Dallas House 24-bit 48kHz.wav</div></div>
         <div><span class="n">2 · compile</span><h3>It writes the score</h3><p>Sections, chords, kick, snare and hats, bar by bar, as code you can read and edit.</p><div class="chip">9 sections from 4 distinct parts</div></div>

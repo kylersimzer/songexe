@@ -29,7 +29,7 @@ jobs:
       - name: Arrange the site
         run: |
           mkdir -p _site/app
-          cp site/index.html icons/favicon.svg _site/
+          cp site/index.html site/og.png icons/favicon.svg _site/
           cp index.html manifest.webmanifest sw.js _site/app/
           cp -r icons models _site/app/
           touch _site/.nojekyll

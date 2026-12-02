@@ -115,7 +115,7 @@ and opens songexe in its own app window in Chrome or Edge. You can install it fr
 | `sw.js`, `manifest.webmanifest` | Let songexe install as an app and open offline |
 | `models/` | The ADTOF drum model weights, under their own license (CC BY-NC-SA 4.0) |
 | `icons/`, `brand/` | The `<o>` mark, the app icons and the scripts that build them |
-| `site/` | songexe.com: one static page |
+| `site/` | songexe.com: one static page and its share image (`og.png`) |
 | `.github/workflows/pages.yml` | Publishes songexe.com with GitHub Pages: `site/` at the top, the app at `/app` |
 | `songexe.vbs`, `songexe-server.pyw` | The Windows launcher and its local server |
 
