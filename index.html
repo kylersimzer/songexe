@@ -446,6 +446,7 @@ const SCHEMA = [
   { g: 'Run', k: 'runMode', l: 'Run Mode', t: 'select', o: ['Code', 'Terminal', 'Debug', 'Tracker'], d: 'Debug', desc: 'How the score comes alive when you run it. Tracker shows the transcript as pattern rows, one per 16th note.' },
   { g: 'Run', k: 'engine', l: 'Field', t: 'select', o: ['Follow score', ...ENGINES], d: 'Follow score', desc: 'Use the field each section of the score asks for, or lock one for every song.' },
   { g: 'Run', k: 'fieldEvery', l: 'Change Field', t: 'select', o: ['With the score', 'Every 2 bars', 'Every 4 bars', 'Every 8 bars', 'Every 16 bars', 'Every 32 bars', 'Every 64 bars', 'Never'], d: 'With the score', desc: 'While following the score: change field where its sections change, or every so many bars from bar 1, picked from the fields you allow (favourites more often). Never keeps the song\'s first field all the way through.' },
+  { g: 'Run', k: 'freshFields', l: 'New Fields Every Play', t: 'toggle', d: true, desc: 'On: each time a song runs from the start, the score is written again with a fresh pick of fields that fit each part, and the fields you haven\'t seen for longest, over all your songs, are the likeliest. Off: a song keeps its score until you press Alt+R. A score you\'ve edited is never rewritten.' },
   { g: 'Run', k: 'dataShare', l: 'Data Fields Per Song', t: 'select', o: ['A third of the parts', 'Half the parts', 'Every part'], d: 'A third of the parts', desc: 'How many of a song\'s parts get a data field (logic, seismo, roll and the rest), from the ones you allow with the eye in Fields. Alt+R rotates which data fields come in. Every part: the whole song in data fields.' },
   { g: 'Run', k: 'volume', l: 'Volume', t: 'range', min: 0, max: 1, step: 0.01, d: 1, desc: 'How loud songexe plays on this computer: the slider beside the record button, ↑ ↓ to nudge, M to mute. Fields and recordings always take the song at its full level.' },
   { g: 'Run', k: 'buildLog', l: 'Stream The Analysis In The Terminal', t: 'toggle', d: true, desc: 'While it runs, the terminal streams what the analysis measured: band levels on every beat, chroma and chord scores on every bar, live FFT readings.' },
@@ -470,7 +471,7 @@ const SCHEMA = [
   { g: 'Editor', k: 'highlight', l: 'Highlight Sounding Code', t: 'toggle', d: true, desc: 'Box the step of each pattern and the chord that are sounding right now.' },
   { g: 'Editor', k: 'shape', l: 'Code Mode: Shape Strength', t: 'range', min: 0, max: 1, step: 0.01, d: 1, desc: 'How far the code leaves its lines to form the picture.' },
   { g: 'Editor', k: 'snapBack', l: 'Code Mode: Snap Back Between Sections', t: 'toggle', d: true, desc: 'The code flies home for a moment at each new section.' },
-  { g: 'Picture', k: 'transition', l: 'Transitions Between Fields', t: 'select', o: ['None', 'Random', 'Ripple', 'Kick Wipe', 'Shatter', 'Dissolve', 'Fall', 'Scan', 'Flap', 'Title', 'Crystals', 'Sandpile', 'Replace'], d: 'None', desc: 'Where the score changes field, the old one hands over to the new one across a bar, from the downbeat. Random picks a different one at each change. The Transitions tab shows each one on hover.' },
+  { g: 'Picture', k: 'transition', l: 'Transitions Between Fields', t: 'select', o: ['None', 'Random', 'Several', 'Ripple', 'Kick Wipe', 'Shatter', 'Dissolve', 'Fall', 'Scan', 'Flap', 'Title', 'Crystals', 'Sandpile', 'Replace'], d: 'None', desc: 'Where the score changes field, the old one hands over to the new one across a bar, from the downbeat. Random picks any handover at each change; Several picks one of those checked in the Transitions tab. The Transitions tab shows each one on hover.' },
   { g: 'Picture', k: 'camera', l: 'Camera For camera()', t: 'toggle', d: false, desc: 'Turn your camera on for camera(): you, live, as characters in the part\'s colour. Automatic picks can then choose camera(). Nothing is recorded or sent anywhere.' },
   { g: 'Picture', k: 'coverArt', l: 'Cover For cover()', t: 'action', d: null, btns: ['Choose image…', 'Remove'], desc: 'The open song\'s cover, drawn by cover() in its own colours. You can also drop an image on songexe. It stays with the song in this browser.' },
   { g: 'Picture', k: 'glyphs', l: 'Characters', t: 'select', o: ['Auto', 'Ramp', 'Lines', 'Code', 'Binary', 'Hex', 'Blocks'], d: 'Auto', desc: 'Auto uses line characters for line fields and shading for the rest.' },
@@ -1481,6 +1482,13 @@ function foldsFor(G) {
 const AUTO_FIELDS = ['Colony', 'Strata', 'Cymatics', 'Tunnel', 'Spectrum', 'Harmonograph', 'Living Cells', 'Weave', 'Sand', 'Marble', 'Contour', 'Flow', 'Garden', 'Slime', 'Sky', 'Pixel City', 'Braille', 'Shapes', 'Loops', 'Circuit', 'Ripple', 'Letters', 'Editor Canvas', 'Cover Art', 'Camera', 'Skin', 'Automaton', 'Pendulums', 'Dominoes', 'Transit', 'Crowd', 'Gears', 'Shelf'];
 const CALL_ENGINE = Object.fromEntries(Object.entries(ENGINE_CALL).map(([e, c]) => [c.split('(')[0], e]));
 const isBlocked = (eng) => !!eng && (S.hidden || []).includes(eng);
+// fields seen lately, over every song: picks lean toward the ones you haven't seen for longest, so all of them come round.
+// A field just shown weighs 2, one not seen for 60 changes of field (or never) weighs 61; a favourite three times that.
+const fieldAge = (e) => { const seen = S.fieldSeen || {}; return seen[e] == null ? 60 : clamp((S.fieldTick || 0) - seen[e], 0, 60); };
+const fieldWeight = (e) => (1 + fieldAge(e)) * (isFav(e) ? 3 : 1);
+function noteFieldSeen(e) { if (!e) return; S.fieldTick = (S.fieldTick || 0) + 1; S.fieldSeen = { ...(S.fieldSeen || {}), [e]: S.fieldTick }; persist(); }
+function weightedPick(items, w, rng) { let sum = 0; for (const x of items) sum += w(x); let r = rng() * sum; for (const x of items) { r -= w(x); if (r <= 0) return x; } return items[items.length - 1]; }
+const weightedOrder = (items, w, rng) => items.map((x) => [x, Math.pow(rng(), 1 / w(x))]).sort((p, q) => q[1] - p[1]).map((p) => p[0]); // a shuffle where the heavier come first more often
 const callBlocked = (call) => isBlocked(CALL_ENGINE[call.split('(')[0]]);
 function writeScore(song, seed) {
   const a = song.a, rng = mulberry32(seed), L = [], push = (line) => (L.push(line), L.length - 1);
@@ -1488,14 +1496,16 @@ function writeScore(song, seed) {
   const ideas = a.groups.slice().sort((x, y) => a.segs.indexOf(x.segs[0]) - a.segs.indexOf(y.segs[0]));
   const ranked = ideas.slice().sort((x, y) => y.energy - x.energy);
   let prevField = '';
-  const fieldFor = new Map(), shift = song.seedShift || 0;
+  const fieldFor = new Map(), usedF = new Set();
   ideas.forEach((G) => {
     const all = fieldCandidates(G, a, ranked, song); let cands = all.filter((c) => !callBlocked(c[0]));
-    const favC = cands.filter((c) => isFav(CALL_ENGINE[c[0].split('(')[0]]));
     if (!cands.length) { const alt = ['Weave', 'Harmonograph', 'Sky', 'Living Cells', 'Garden', 'Cymatics', 'Tunnel', 'Spectrum', 'Strata', 'Colony'].find((e) => !isBlocked(e)); cands = alt ? [[ENGINE_CALL[alt], `the fields measured for this part are hidden`]] : all; }
-    const anchor = /^(colony|spectrum)\(/.test(cands[0][0]); let i = (shift + (anchor ? 0 : ideas.indexOf(G) * 3)) % cands.length; if (cands[i][0].split('(')[0] === prevField && cands.length > 1) i = (i + 1) % cands.length;
-    if (favC.length && (ideas.indexOf(G) + shift) % 2 === 0) { const f = favC[(shift + ideas.indexOf(G)) % favC.length]; if (f[0].split('(')[0] !== prevField || favC.length === 1) i = cands.indexOf(f); } // favourites: every other part that one fits takes it, drop and last parts included
-    prevField = cands[i][0].split('(')[0]; fieldFor.set(G, cands[i]);
+    // any field that fits this part can be picked: the ones you haven't seen for longest most likely, favourites more
+    // often, never one another part of this song already has (while others fit) nor the field just before
+    const call = (c) => c[0].split('(')[0], eng = (c) => CALL_ENGINE[call(c)];
+    let pool = cands.filter((c) => !usedF.has(eng(c)) && call(c) !== prevField); if (!pool.length) pool = cands.filter((c) => call(c) !== prevField); if (!pool.length) pool = cands;
+    const pick = weightedPick(pool, (c) => fieldWeight(eng(c)), rng);
+    usedF.add(eng(pick)); prevField = call(pick); fieldFor.set(G, pick);
   });
   // data fields you've allowed (eye in Fields). Each one ranks the parts by what it reads; Alt+R moves along the list,
   // so every recompile brings in the next ones. Settings → Data Fields Per Song sets how many parts get one.
@@ -1531,7 +1541,7 @@ function writeScore(song, seed) {
   const pictureAllowed = AUTO_FIELDS.some((f) => !isBlocked(f)); // every picture field hidden: the data fields take every part
   const maxData = !allowedData.length ? 0 : share === 1 || !pictureAllowed ? ideas.length : Math.max(1, Math.floor(ideas.length * share));
   if (maxData) {
-    const n = allowedData.length, start = (shift * Math.min(maxData, n)) % n, order = allowedData.slice(start).concat(allowedData.slice(0, start)), taken = new Set();
+    const n = allowedData.length, order = weightedOrder(allowedData, fieldWeight, rng), taken = new Set(); // the data fields not seen for longest get first choice of the parts
     for (let pass = 0; pass < 4 && taken.size < maxData; pass++) { // more parts than data fields: go round again
       let placed = false;
       for (const f of order) {
@@ -1909,6 +1919,10 @@ function play(from = offset, quiet = false) {
   if (!cur) { $('file').click(); return; }
   ensureAudio(); actx.resume();
   if (from >= cur.a.duration - 0.05) from = 0;
+  // New Fields Every Play: from the start (a replay, or the loop coming round), the score is written again with a fresh
+  // pick of fields. Not the first play after compiling, which shows the score you've just been given, and never an edited one.
+  if (from < 0.1 && S.freshFields !== false && cur.played && !cur.dirty && !cur.manual) { cur.seedShift = (cur.seedShift || 0) + 1; installScore(cur, cur.a.seed + cur.seedShift * 7919); if (!liveWriting()) code.value = cur.text; libNote(cur); renderTree(); }
+  cur.played = true;
   stopSource();
   const A = remixWanted();
   if (A) { remixStart(A, from); startAt = actx.currentTime - from; playing = true; }
@@ -2013,7 +2027,7 @@ function recompileFresh() {
   if ((cur.manual || cur.dirty) && !confirm(`Recompile ${cur.file}? It writes a fresh score, so your edits to the score are dropped. Edited scripts (drums.js and the rest) stay.`)) return;
   cur.seedShift++; installScore(cur, cur.a.seed + cur.seedShift * 7919); cur.dirty = false; if (!liveWriting()) code.value = cur.text; libNote(cur);
   const inScore = DATA_FIELDS.map((f) => ENGINE_CALL[f]).filter((c) => (cur.fullText || cur.text).includes(`field:  ${c}`));
-  notify(`Recompiled ${cur.file} with the next-best measured fit for each field${inScore.length ? `. Data fields this time: ${inScore.join(', ')}` : ''}. Same song, same measurements.`, 3000);
+  notify(`Recompiled ${cur.file} with a fresh pick of fields that fit each part${inScore.length ? `. Data fields this time: ${inScore.join(', ')}` : ''}. Same song, same measurements.`, 3000);
 }
 function saveScore() {
   if (!cur) return;
@@ -2068,21 +2082,23 @@ function everyBars() { const v = S.fieldEvery || 'With the score'; return v === 
 function everyField(song, n) {
   const N = everyBars(); if (!N || !song) return null;
   const f0 = finalField(song, 1), prog = song.finalProgram; if (!prog) return null;
-  const key = [S.fieldEvery, (S.hidden || []).join(), (S.favs || []).join(), S.dataShare, !!S.camera, !!songCover(song)].join('|');
+  const key = [S.fieldEvery, (S.hidden || []).join(), (S.favs || []).join(), S.dataShare, !!S.camera, !!songCover(song), song.seedShift || 0].join('|');
   if (!song.every || song.every.key !== key || song.every.text !== song.fullText) {
     const byEng = new Map(); for (const e of prog.entries) { const f = e.def.spec.field; if (f && f.engine && !byEng.has(f.engine)) byEng.set(f.engine, f); } // reuse the score's own arguments for a field it names
     const ok = (e) => !isBlocked(e) && (e !== 'Cover Art' || songCover(song)) && (e !== 'Camera' || S.camera);
     const share = S.dataShare === 'Every part' ? 1 : S.dataShare === 'Half the parts' ? 0.5 : 1 / 3;
-    song.every = { key, text: song.fullText, byEng, pics: AUTO_FIELDS.filter(ok), data: DATA_FIELDS.filter(ok), share, seq: [], rng: mulberry32((((song.a && song.a.seed) || 1) * 31 + 7) | 0) };
+    song.every = { key, text: song.fullText, byEng, pics: AUTO_FIELDS.filter(ok), data: DATA_FIELDS.filter(ok), share, seq: [], decks: { pics: [], data: [] }, rng: mulberry32(((((song.a && song.a.seed) || 1) + (song.seedShift || 0) * 7919) * 31 + 7) | 0) };
   }
   const E = song.every, block = N === Infinity ? 0 : Math.floor((Math.max(1, n) - 1) / N);
-  while (E.seq.length <= block) { // block 0 opens on the score's own first field; then a seeded pick, never the same twice in a row
+  while (E.seq.length <= block) { // block 0 opens on the score's own first field; then from a shuffled deck, never the same twice in a row
     const prev = E.seq[E.seq.length - 1];
     let pick = !E.seq.length && f0 && f0.engine && !isBlocked(f0.engine) ? f0.engine : null;
     if (!pick) {
-      const useData = E.data.length && (!E.pics.length || E.rng() < E.share);
-      const pool = (useData ? E.data : E.pics).flatMap((e) => (isFav(e) ? [e, e] : [e])).filter((e) => e !== prev);
-      pick = pool.length ? pool[Math.floor(E.rng() * pool.length)] : prev || null;
+      const kind = E.data.length && (!E.pics.length || E.rng() < E.share) ? 'data' : 'pics', deck = E.decks[kind];
+      // every allowed field once (a favourite twice) before any comes back; the ones not seen for longest lean to the front
+      if (!deck.length) deck.push(...weightedOrder(E[kind].flatMap((e) => (isFav(e) ? [e, e] : [e])), fieldWeight, E.rng));
+      let j = deck.findIndex((e) => e !== prev); if (j < 0) j = 0;
+      pick = deck.length ? deck.splice(j, 1)[0] : prev || null;
     }
     E.seq.push(pick);
   }
@@ -6004,15 +6020,30 @@ const TDRAW = {
     put1(x0, 2, `${fmtN(done)} of ${fmtN(N)} replaced`, done ? theme.text : theme.muted);
   },
 };
+// the handovers that are on: none, one, several (each change picks one of them at random) or all of them (Random)
+const transNames = () => TRANSITIONS.map((t) => t[0]);
+function transOn() {
+  const v = S.transition || 'None', all = transNames();
+  if (v === 'None') return [];
+  if (v === 'Random') return all;
+  if (v === 'Several') { const p = (S.transPicks || []).filter((n) => all.includes(n)); return p.length ? p : all; }
+  return all.includes(v) ? [v] : [];
+}
+function setTransOn(list) {
+  const all = transNames(), on = all.filter((n) => list.includes(n));
+  if (on.length > 1 && on.length < all.length) S.transPicks = on;
+  setSetting('transition', !on.length ? 'None' : on.length === all.length ? 'Random' : on.length === 1 ? on[0] : 'Several');
+}
 function pickTransition(bar) {
-  if (S.transition !== 'Random') return S.transition;
-  const names = TRANSITIONS.map((t) => t[0]), r = mulberry32(((cur ? cur.a.seed : 1) ^ Math.imul(bar + 13, 2654435761)) >>> 0);
+  const names = transOn(); if (names.length <= 1) return names[0] || 'Dissolve';
+  const r = mulberry32((((cur ? cur.a.seed + (cur.seedShift || 0) * 7919 : 1) | 0) ^ Math.imul(bar + 13, 2654435761)) >>> 0); // a new play brings new ones
   let pick = names[Math.floor(r() * names.length)]; if (pick === tr.prevStyle) pick = names[(names.indexOf(pick) + 1 + Math.floor(r() * (names.length - 1))) % names.length];
   return pick;
 }
 // the main picture: run the field; where the score has just changed field, hand over from the last frame of the old one
 function runFieldMain(P, m, dt) {
   const prev = lastEngine, F = runEngine(P, m, dt);
+  if (playing && P.engine && P.engine !== prev) noteFieldSeen(P.engine); // what picks lean away from next time
   if (!cur || S.transition === 'None' || !S.fxField) { tr.on = false; tr.snap = null; tr.lastT = -1; return F; }
   const { bar, step } = stepOf(m.t), s = bar * 16 + step, cont = playing && tr.lastT >= 0 && m.t >= tr.lastT && m.t - tr.lastT < 0.5;
   tr.lastT = m.t;
@@ -6036,15 +6067,19 @@ function runFieldMain(P, m, dt) {
 // the Transitions tab
 function renderTransitions() {
   const host = $('transList'); if (!host) return; host.innerHTML = '';
-  const row = (name, icon, desc, val) => {
-    const it = treeItem(host, 0, icon, S.transition === val ? theme.tok.fn : theme.muted, name, { active: S.transition === val, onClick: () => setSetting('transition', val), onHover: (r) => showTransPreview(r && val, r) });
-    it.title = desc; host.append(el('div', 'trans-desc', desc));
+  const on = transOn(), all = transNames();
+  const row = (name, icon, active, desc, onClick, pv) => {
+    const it = treeItem(host, 0, icon, active ? theme.tok.fn : theme.muted, name, { active, onClick, onHover: (r) => showTransPreview(r && pv, r) });
+    it.title = desc; host.append(el('div', 'trans-desc', desc)); return it;
   };
-  row('none', '○', 'Fields switch straight away. The default.', 'None');
-  row('random through the song', '⟳', 'A different handover at each change of field, picked from the handovers below. Seeded by the song, so a song always gets the same ones.', 'Random');
-  host.append(el('div', 'field-group', 'handovers'));
-  TRANSITIONS.forEach(([n, d]) => row(n.toLowerCase(), '⇄', d, n));
-  host.append(el('div', 'empty-note', 'A handover starts on the downbeat where the score changes field and lasts one bar, a step each 16th. Hover one to see it.'));
+  row('none', '○', !on.length, 'Fields switch straight away. The default.', () => setTransOn([]), 'None');
+  row('all of them, at random', '⟳', on.length === all.length, 'Checks every handover below: each change of field picks one at random, never the same twice in a row, and every play brings new ones.', () => setTransOn(all), 'Random');
+  host.append(el('div', 'field-group', `handovers${on.length > 1 && on.length < all.length ? ` · ${on.length} checked, picked at random` : ''}`));
+  TRANSITIONS.forEach(([n, d]) => {
+    const isOn = on.includes(n);
+    row(n.toLowerCase(), isOn ? '✓' : '□', false, d, () => setTransOn(isOn ? on.filter((x) => x !== n) : [...on, n]), n);
+  });
+  host.append(el('div', 'empty-note', 'Check one to use it at every change of field, or several and each change picks one of them at random. A handover starts on the downbeat where the field changes and lasts one bar, a step each 16th. Hover one to see it.'));
 }
 // the Artifacts tab: what the song leaves behind on its last bar
 function renderArtifacts() {
@@ -6079,23 +6114,29 @@ function drawArtPreview() {
 // hover preview of a transition: braille hands over to circuit, on this song
 function showTransPreview(val, row) {
   if (!val || val === 'None' || !cur) { pv.trans = null; if (!pv.engine) $('fieldPreview').classList.remove('on'); return; }
-  pv.trans = val; pv.engine = null; pv.art = null; $('fieldPreview').classList.remove('art'); pv.t0 = performance.now(); const a = cur.a, t = songTime(); pv.base = t > 0.5 ? t : a.drops.length ? Math.max(0, a.drops[0] - 240 / a.bpm) : a.duration * 0.3;
-  const box = $('fieldPreview'); box.querySelector('.pv-cap').textContent = val === 'Random' ? 'random: a different handover each time' : `${val.toLowerCase()}: braille() → circuit()`;
+  pv.trans = val; pv.engine = null; pv.art = null; $('fieldPreview').classList.remove('art'); pv.t0 = performance.now();
+  // two whole bars, from a bar line: the old field holds for one, the handover runs across the next. Playing: from this
+  // bar. Stopped: from the first drop's own bar, so both bars already have the drop's look and only the handover changes.
+  const a = cur.a, bs = a.barStarts, t = songTime(), at = t > 0.5 ? t : a.drops.length ? a.drops[0] + 0.02 : a.duration * 0.3;
+  pv.bar = bs.length >= 3 ? clamp(lastIdx(bs, at + 0.01), 0, bs.length - 3) : 0; pv.base = bs.length ? bs[pv.bar] : 0;
+  const box = $('fieldPreview'); box.querySelector('.pv-cap').textContent = val === 'Random' ? 'every handover in turn: braille() → circuit()' : `${val.toLowerCase()}: braille() → circuit()`;
   const r = row.getBoundingClientRect(); box.classList.add('on'); const h = box.getBoundingClientRect().height;
   box.style.left = Math.min(r.right + 8, innerWidth - 360) + 'px'; box.style.top = clamp(r.top - 60, 8, innerHeight - h - 8) + 'px';
+  drawTransPreview(); // its first frame is there the instant it opens, not the last preview's
 }
 function drawTransPreview() {
   if (!pv.trans || !cur) return;
-  const cv = $('fieldPreview').querySelector('canvas'), W = 340, H = 191, d = dpr || 1, barLen = barLenOf(cur.a, Math.max(0, lastIdx(cur.a.barStarts, pv.base))), el0 = (performance.now() - pv.t0) / 1000;
+  const a = cur.a, bs = a.barStarts, b = pv.bar || 0, t0 = bs.length ? bs[b] : 0, t1 = bs[b + 1] ?? t0 + barLenOf(a, b), t2 = bs[b + 2] ?? t1 + barLenOf(a, b + 1), loop = t2 - t0;
+  const cv = $('fieldPreview').querySelector('canvas'), W = 340, H = 191, d = dpr || 1, el0 = (performance.now() - pv.t0) / 1000;
   if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
-  const loopN = Math.floor(el0 / (barLen * 2)), t = Math.min(cur.a.duration - 0.05, pv.base + (el0 % (barLen * 2))), m = musicAt(t), { bar, step } = stepOf(t);
-  const hold = el0 % (barLen * 2) < barLen, style = pv.trans === 'Random' ? TRANSITIONS[loopN % TRANSITIONS.length][0] : pv.trans;
+  const loopN = Math.floor(el0 / loop), t = Math.min(a.duration - 0.05, t0 + (el0 % loop)), m = musicAt(t), { bar, step } = stepOf(t);
+  const hold = t < t1 - 0.01, style = pv.trans === 'Random' ? TRANSITIONS[loopN % TRANSITIONS.length][0] : pv.trans;
   if (pv.trans === 'Random') $('fieldPreview').querySelector('.pv-cap').textContent = `random · now ${style.toLowerCase()}: braille() → circuit()`;
   const mainW = cols * cw, mainH = rows * ch, keep = { lastEngine, sceneT, cb: cym.b, ck: cym.key };
   setSurface(W * 2.2, H * 2.2);
   const PA = Object.assign(params(m), { engine: 'Braille' }), FA = runEngine(PA, m, 0.016), A = resolveFrame(liveFrame(), PA, FA);
   let Bn = A; if (!hold) { const PB = Object.assign(params(m), { engine: 'Circuit' }), FB = runEngine(PB, m, 0.016); Bn = resolveFrame(liveFrame(), PB, FB); }
-  const s0 = tr.s0; tr.s0 = bar * 16 - (bar * 16) % 16; compositeTransition(A, Bn, style, hold ? -1 : step, m); tr.s0 = s0;
+  const s0 = tr.s0; tr.s0 = bar * 16; compositeTransition(A, Bn, style, hold ? -1 : step, m); tr.s0 = s0;
   lastEngine = keep.lastEngine; sceneT = keep.sceneT; cym.b = keep.cb; cym.key = keep.ck; frngBar = -9;
   const g = cv.getContext('2d'), sc = Math.min((W * d) / (cols * cw), (H * d) / (rows * ch));
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = theme.bg; g.fillRect(0, 0, cv.width, cv.height);
@@ -7137,7 +7178,7 @@ function presetList() {
   return [...BUILTIN_PRESETS.map(([n, f, every, trans, desc]) => ({ name: n, hidden: f(), every, trans, desc, builtin: true })),
     ...Object.entries(S.presets || {}).map(([n, h]) => (Array.isArray(h) ? { name: n, hidden: h.filter((e) => ENGINES.includes(e)) } : { name: n, hidden: (h.hidden || []).filter((e) => ENGINES.includes(e)), every: h.every, trans: h.trans }))];
 }
-const presetOn = (pr) => sameSet(pr.hidden, S.hidden || []) && (!pr.every || pr.every === (S.fieldEvery || 'With the score')) && (!pr.trans || pr.trans === (S.transition || 'None'));
+const presetOn = (pr) => sameSet(pr.hidden, S.hidden || []) && (!pr.every || pr.every === (S.fieldEvery || 'With the score')) && (!pr.trans || (pr.trans === (S.transition || 'None') && (!pr.picks || sameSet(pr.picks, transOn()))));
 function presetDim(pr) {
   const shown = ENGINES.filter((e) => !pr.hidden.includes(e)).length, bits = [`${shown} field${shown === 1 ? '' : 's'}`];
   if (pr.every) bits.push(pr.every === 'With the score' ? 'with the score' : pr.every === 'Never' ? 'one field' : pr.every.replace('Every ', 'every ').replace(' bars', ''));
@@ -7290,16 +7331,16 @@ function renderEvery(host, depth) {
 }
 function applyPreset(pr) {
   if (pr.every) { S.fieldEvery = pr.every; if (pr.every !== 'With the score') S.engine = 'Follow score'; }
-  if (pr.trans) { S.transition = pr.trans; tr.on = false; tr.snap = null; }
+  if (pr.trans) { S.transition = pr.trans; if (pr.picks) S.transPicks = [...pr.picks]; tr.on = false; tr.snap = null; }
   const rw = setBlocked(pr.hidden), n = ENGINES.length - pr.hidden.length; renderTransitions(); if (activeView === 'Settings') renderSettings();
   const pace = !pr.every ? '' : pr.every === 'With the score' ? ', changing with the score' : pr.every === 'Never' ? ', one field all song' : `, a new one ${pr.every.toLowerCase()}`;
-  const hand = !pr.trans ? '' : pr.trans === 'None' ? '' : pr.trans === 'Random' ? ', random handovers' : `, ${pr.trans.toLowerCase()} handovers`;
+  const hand = !pr.trans ? '' : pr.trans === 'None' ? '' : pr.trans === 'Random' ? ', random handovers' : pr.trans === 'Several' ? `, ${transOn().length} handovers picked at random` : `, ${pr.trans.toLowerCase()} handovers`;
   notify(`Preset ${pr.name}: ${n} field${n === 1 ? '' : 's'} allowed${pace}${hand}${rw ? '. The score was rewritten' : ''}.`, 3000);
 }
 function savePreset() {
   const name = (prompt('Name this preset (the fields allowed now, how often they change and the transition):', '') || '').trim().slice(0, 40); if (!name) return;
   if (BUILTIN_PRESETS.some(([n]) => n === name.toLowerCase())) { notify(`"${name}" is a built-in preset. Pick another name.`, 2500); return; }
-  S.presets = { ...(S.presets || {}), [name]: { hidden: [...(S.hidden || [])], every: S.fieldEvery || 'With the score', trans: S.transition || 'None' } }; persist(); renderTree(); renderEngines(); notify(`Saved preset ${name}.`, 2000);
+  S.presets = { ...(S.presets || {}), [name]: { hidden: [...(S.hidden || [])], every: S.fieldEvery || 'With the score', trans: S.transition || 'None', ...(S.transition === 'Several' ? { picks: transOn() } : {}) } }; persist(); renderTree(); renderEngines(); notify(`Saved preset ${name}.`, 2000);
 }
 function deletePreset(name) { const p2 = { ...(S.presets || {}) }; delete p2[name]; S.presets = p2; persist(); renderTree(); renderEngines(); notify(`Deleted preset ${name}.`, 2000); }
 // use only one category: every other field of the same kind is hidden, so Alt+R rotates inside it
@@ -7529,7 +7570,7 @@ function setSetting(k, v, quiet) {
     notify(!allowed ? 'No data fields are allowed yet. Right-click one in Fields → Allow all data fields.' : `Data fields: ${v.toLowerCase()}${rw ? '. The score was rewritten' : '. Songs you open next will use it'}. Alt+R rotates which ones.`, 3500);
   }
   if (k === 'camera') { if (v) cameraOn().then((ok) => { if (!ok) { S.camera = false; persist(); if (activeView === 'Settings') renderSettings(); } else notify(`Camera on${rewriteForTech() ? '. The score was rewritten so camera() can be picked' : ''}.`, 3000); }); else { cameraOff(); cam.tried = false; rewriteForTech(); notify('Camera off.', 1500); } }
-  if (k === 'transition') { tr.on = false; tr.snap = null; renderTransitions(); notify(v === 'None' ? 'Transitions off: fields switch straight away.' : v === 'Random' ? 'Transitions: a different handover at each change of field.' : `Transitions: ${v.toLowerCase()} at each change of field.`, 2500); }
+  if (k === 'transition') { tr.on = false; tr.snap = null; renderTransitions(); notify(v === 'None' ? 'Transitions off: fields switch straight away.' : v === 'Random' ? 'Transitions: a different handover at each change of field.' : v === 'Several' ? `Transitions: one of ${transOn().map((n) => n.toLowerCase()).join(', ')} at each change of field, picked at random.` : `Transitions: ${v.toLowerCase()} at each change of field.`, 2500); }
   if (k === 'codeScore' || k === 'codeHold' || k === 'codeIdle') {
     codeView.focus = null; if (k === 'codeHold') { renderTree(); renderEngines(); }
     notify(k === 'codeScore' ? `The score comes back ${v === 'Only at the start' ? 'only at the start' : v.toLowerCase()}.` : k === 'codeHold' ? `Each file stays on screen ${v.toLowerCase()}.` : v === 'Never' ? 'A file stays until the music points at another.' : `The next file takes a turn ${v.toLowerCase()}.`, 2200);
