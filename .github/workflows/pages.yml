@@ -29,7 +29,8 @@ jobs:
       - name: Arrange the site
         run: |
           mkdir -p _site/app
-          cp site/index.html site/og.png site/robots.txt site/sitemap.xml icons/favicon.svg _site/
+          cp site/index.html site/og.png site/robots.txt site/sitemap.xml icons/favicon.svg icons/icon-192.png icons/apple-touch-icon.png _site/
+          cp icons/songexe.ico _site/favicon.ico   # browsers and Google look for /favicon.ico first
           cp index.html manifest.webmanifest sw.js _site/app/
           cp -r icons models _site/app/
           touch _site/.nojekyll
